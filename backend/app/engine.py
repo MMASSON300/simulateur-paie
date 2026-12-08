@@ -19,7 +19,7 @@ TAUX_DEFAUT: dict[str, float] = {
     "taux_cnracl": 0.111,
     "taux_ss_vieillesse_totalite": 0.004,
     "taux_ss_vieillesse_plafonnee": 0.069,
-    "taux_ircantec_a": 0.024,
+    "taux_ircantec_a": 0.0284,
     "taux_ircantec_b": 0.0706,
     "taux_csg": 0.024,
     "taux_rds": 0.005,

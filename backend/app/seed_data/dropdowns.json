@@ -1,6 +1,7 @@
 {
   "filieres": [
     "Administrative",
+    "Animation",
     "Culturelle",
     "Médico-sociale",
     "Sportive",
@@ -16,7 +17,9 @@
       "Ingénieurs territoriaux",
       "Techniciens territoriaux",
       "Agents maîtrise territoriaux",
-      "Adjoints techniques",
+      "Adjoints techniques"
+    ],
+    "Animation": [
       "Animateurs territoriaux",
       "Adjoints animation"
     ],
@@ -62,8 +65,8 @@
     ],
     "Adjoints administratifs territoriaux": [
       "Adjoint Administratif",
-      "Adjoint Administratif Principal 2° classe ",
-      "Adjoint Administratif Principal 1° classe "
+      "Adjoint Administratif Principal 2° classe",
+      "Adjoint Administratif Principal 1° classe"
     ],
     "Ingénieurs territoriaux": [
       "Ingénieur",
@@ -81,8 +84,8 @@
     ],
     "Adjoints techniques": [
       "Adjoint technique",
-      "Adjoint technique principal 2° classe ",
-      "Adjoint technique principal 1° classe "
+      "Adjoint technique principal 2° classe",
+      "Adjoint technique principal 1° classe"
     ],
     "Animateurs territoriaux": [
       "Animateur",
@@ -91,8 +94,8 @@
     ],
     "Adjoints animation": [
       "Adjoint animation",
-      "Adjoint animation principal 2° classe ",
-      "Adjoint animation principal 1° classe "
+      "Adjoint animation principal 2° classe",
+      "Adjoint animation principal 1° classe"
     ],
     "Conseillers APS territoriaux": [
       "Conseiller des APS",
@@ -127,8 +130,8 @@
     ],
     "Adjoints patrimoine territoriaux": [
       "Adjoint patrimoine",
-      "Adjoint patrimoine principal 2° classe ",
-      "Adjoint patrimoine principal 1° classe "
+      "Adjoint patrimoine principal 2° classe",
+      "Adjoint patrimoine principal 1° classe"
     ],
     "Conseillers socio éducatifs territoriaux": [
       "Conseiller socio-éducatif",
@@ -145,7 +148,7 @@
     ],
     "Cadres de santé territoriaux": [
       "Cadre de santé",
-      "Cadre supérieur de santé "
+      "Cadre supérieur de santé"
     ],
     "Puéricultrices territoriales": [
       "Puéricultrices",

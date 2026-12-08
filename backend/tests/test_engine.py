@@ -35,7 +35,7 @@ def test_non_titulaire():
     r = compute(ref, DEFAUT)
     approx(r["im"], 386)
     approx(r["salaire_brut"], 2083.9604574)
-    approx(r["salaire_net"], 1683.2096515408361)
+    approx(r["salaire_net"], 1674.0402255282766)
     # détail des gains (valeurs cachees)
     gains = {e["code"]: e["gain"] for e in r["elements"]}
     approx(gains["traitement"], 1900.19308)
@@ -52,20 +52,20 @@ def test_non_titulaire():
     cot = {c["code"]: c["retenue"] for c in r["cotisations"]}
     approx(cot["ss_vieillesse_totalite"], 8.3358418296)
     approx(cot["ss_vieillesse_plafonnee"], 143.7932715606)
-    approx(cot["ircantec_a"], 50.0150509776)
+    approx(cot["ircantec_a"], 59.184476990160015)
     approx(cot["ircantec_b"], 0)
     approx(cot["csg"], 49.139787585492)
     approx(cot["rds"], 10.237455746977501)
     approx(cot["csg_deductible"], 139.229398158894)
     # Montants annuels : PFA toujours incluse (feuille PFA), cf. L33/L34 cachees
     approx(r["salaire_brut_annuel"], 26467.525488799998)
-    approx(r["salaire_net_annuel"], 21377.754168490035)
+    approx(r["salaire_net_annuel"], 21261.29705633932)
 
 
 def test_non_titulaire_pfa():
     r = compute(ref, {**DEFAUT, "prime_annuelle": True})
     approx(r["salaire_brut"], 2205.6271240666665)
-    approx(r["salaire_net"], 1781.4795140408362)
+    approx(r["salaire_net"], 1771.7747546949433)
 
 
 def test_sft():
