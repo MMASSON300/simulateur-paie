@@ -19,12 +19,12 @@ services:
 volumes:
   paie_data:
 
-# Sous-réseau explicite : les plages Docker par défaut (172.17-172.31) sont
-# épuisées sur le serveur (nombreux projets). 192.168.16.0/20 est libre et
-# hors du réseau de la Ville (10.103.x).
+# Sous-réseau explicite : les plages Docker par défaut (172.17-172.31) et
+# tout 192.168.0.0/16 sont épuisés sur le serveur (nombreux projets).
+# 172.16.0.0/24 est libre et hors du réseau de la Ville (10.103.x).
 networks:
   default:
     name: simulateur-paie-net
     ipam:
       config:
-        - subnet: 192.168.16.0/20
+        - subnet: 172.16.0.0/24
