@@ -45,6 +45,9 @@ simulateur-paie-serveur.zip
 deploy/*.exe
 deploy/backend/
 
+# ---- Déploiement Docker (contient le mot de passe SSH du serveur) ----
+pulldocker.ini
+
 # ---- Note de passation : gardée LOCALEMENT (contient des infos internes :
 #      nom du serveur, port, mot de passe admin par défaut, nom de l'agent).
 #      Le dépôt GitHub étant public, ce fichier ne doit pas être versionné.

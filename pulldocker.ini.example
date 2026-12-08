@@ -1,0 +1,9 @@
+# Modele de pulldocker.ini — copier vers pulldocker.ini (non versionne)
+# et renseigner le mot de passe SSH. Le fichier reel est ignore par git.
+ip:10.103.130.106
+port:29
+login:root
+password:CHANGER_CE_MOT_DE_PASSE
+chemin:/opt/docker/martin/simulateur-paie
+cmd1:git fetch origin && git reset --hard origin/main
+cmd2:docker compose build && docker compose up -d
