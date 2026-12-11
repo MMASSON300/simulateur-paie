@@ -107,9 +107,10 @@ const CSG_CODES = ['csg', 'rds', 'csg_deductible']
 
 interface Props {
   options: Options | null
+  readOnly?: boolean
 }
 
-export default function SimulationForm({ options }: Props) {
+export default function SimulationForm({ options, readOnly = false }: Props) {
   const [form, setForm] = useState<FormState>(INITIAL)
   const [result, setResult] = useState<SimulationResult | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -141,7 +142,11 @@ export default function SimulationForm({ options }: Props) {
   }
 
   useEffect(() => {
-    if (!options) return
+    if (!options || readOnly) {
+      setResult(null)
+      setError(null)
+      return
+    }
     setResult(null)
     setError(null)
     const timer = setTimeout(() => {
@@ -151,7 +156,7 @@ export default function SimulationForm({ options }: Props) {
         .catch((e) => setError(e.message))
     }, 150)
     return () => clearTimeout(timer)
-  }, [form, options])
+  }, [form, options, readOnly])
 
   useEffect(() => {
     if (!toast) return
@@ -242,7 +247,7 @@ export default function SimulationForm({ options }: Props) {
   }
 
   return (
-    <div className="grid">
+    <fieldset className="grid fieldset-reset" disabled={readOnly}>
       {/* Colonne gauche — Paramètres */}
       <div className="col col-form">
         <div className="card">
@@ -641,7 +646,11 @@ export default function SimulationForm({ options }: Props) {
           </>
         )}
 
-        {!result && !error && <div className="card card-pad loading">Calcul en cours…</div>}
+        {!result && !error && (
+          <div className="card card-pad loading">
+            {readOnly ? 'Aucune simulation — rôle requis.' : 'Calcul en cours…'}
+          </div>
+        )}
       </div>
 
       {toast && (
@@ -650,6 +659,6 @@ export default function SimulationForm({ options }: Props) {
           {toast}
         </div>
       )}
-    </div>
+    </fieldset>
   )
 }

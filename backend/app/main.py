@@ -3,27 +3,34 @@
 from __future__ import annotations
 
 import os
+from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import FastAPI
-from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 
-from .routers import auth, reference, simulation
+from .database import Base, engine
+from .routers import auth, reference, simulation, users
 
-app = FastAPI(title="Simulateur de salaire", version="1.2026.10")
 
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=["*"],  # à restreindre en production
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    # Crée les tables manquantes (dont users et user_roles) sans toucher aux
+    # données existantes.
+    Base.metadata.create_all(bind=engine)
+    yield
+
+
+app = FastAPI(
+    title="Simulateur de salaire",
+    version="1.2026.11",
+    lifespan=lifespan,
 )
 
 app.include_router(auth.router)
 app.include_router(simulation.router)
 app.include_router(reference.router)
+app.include_router(users.router)
 
 
 @app.get("/api/health")

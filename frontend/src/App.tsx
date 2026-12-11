@@ -1,38 +1,50 @@
 import { useEffect, useState } from 'react'
 import { api } from './api'
-import { setToken } from './auth'
+import { useAuth } from './AuthContext'
 import AdminLogin from './components/AdminLogin'
 import AdminPanel from './components/AdminPanel'
+import Login from './components/Login'
 import SimulationForm from './components/SimulationForm'
-import type { Options } from './types'
+import type { Options, Role } from './types'
 
 type Tab = 'simulation' | 'admin'
 
+function roleLabel(roles: Role[]): string {
+  if (roles.includes('admin')) return 'Administrateur'
+  if (roles.includes('rh')) return 'RH'
+  return 'Sans rôle'
+}
+
 export default function App() {
+  const { user, loading, isAdmin, canUseSimulator, canAccessAdmin, adminUnlocked, logout } =
+    useAuth()
   const [tab, setTab] = useState<Tab>('simulation')
   const [options, setOptions] = useState<Options | null>(null)
   const [error, setError] = useState<string | null>(null)
-  const [adminAuthed, setAdminAuthed] = useState(false)
 
   useEffect(() => {
+    if (!user) {
+      setOptions(null)
+      return
+    }
+    setError(null)
     api
       .options()
       .then(setOptions)
       .catch((e) => setError(`Impossible de joindre le backend : ${e.message}`))
-  }, [])
+  }, [user])
 
-  const logout = () => {
-    setToken(null)
-    setAdminAuthed(false)
+  if (loading) {
+    return <div className="card card-pad loading">Chargement…</div>
   }
 
-  const goTo = (next: Tab) => {
-    if (next !== 'admin') {
-      // La session d'administration est fermée dès que l'on quitte l'onglet.
-      setToken(null)
-      setAdminAuthed(false)
-    }
-    setTab(next)
+  if (!user) {
+    return <Login />
+  }
+
+  const disconnect = async () => {
+    await logout()
+    setTab('simulation')
   }
 
   return (
@@ -52,17 +64,37 @@ export default function App() {
             <nav className="nav">
               <button
                 className={tab === 'simulation' ? 'active' : ''}
-                onClick={() => goTo('simulation')}
+                onClick={() => setTab('simulation')}
               >
                 <span className="icon">calculate</span>
                 Simulation
               </button>
-              <button className={tab === 'admin' ? 'active' : ''} onClick={() => goTo('admin')}>
-                <span className="icon">database</span>
-                Administration
-              </button>
+              {canAccessAdmin && (
+                <button className={tab === 'admin' ? 'active' : ''} onClick={() => setTab('admin')}>
+                  <span className="icon">database</span>
+                  Administration
+                </button>
+              )}
             </nav>
-            <span className="version-pill">V1.2026.10</span>
+
+            <div className="user-chip" title={user.ad_username}>
+              <span className="icon" style={{ fontSize: 18 }}>
+                account_circle
+              </span>
+              <span className="user-name">{user.display_name}</span>
+              <span className={`role-badge ${isAdmin ? 'role-admin' : user.roles.includes('rh') ? 'role-rh' : 'role-none'}`}>
+                {roleLabel(user.roles)}
+              </span>
+            </div>
+
+            <button className="btn ghost" onClick={disconnect}>
+              <span className="icon" style={{ fontSize: 16 }}>
+                logout
+              </span>
+              Déconnexion
+            </button>
+
+            <span className="version-pill">V1.2026.11</span>
           </div>
         </div>
       </header>
@@ -74,24 +106,32 @@ export default function App() {
               <div className="page-title">
                 <h1>Simulateur de rémunération — Mairie d'Ivry-sur-Seine</h1>
               </div>
+              {!canUseSimulator && (
+                <div className="notice-banner">
+                  Un administrateur doit vous attribuer un rôle avant utilisation.
+                </div>
+              )}
               {error && <div className="error-banner">{error}</div>}
-              <SimulationForm options={options} />
+              <SimulationForm options={options} readOnly={!canUseSimulator} />
             </>
           )}
 
-          {tab === 'admin' && (
+          {tab === 'admin' && canAccessAdmin && (
             <>
               <div className="page-title">
                 <h1>Administration des données de référence</h1>
                 <p>
                   Grilles indiciaires, régimes IFSE, supplément familial, constantes et paramètres
-                  de temps partiel. Les modifications sont appliquées immédiatement à la simulation.
+                  de temps partiel.
+                  {isAdmin
+                    ? ' Les modifications sont appliquées immédiatement à la simulation.'
+                    : ' Consultation en lecture seule.'}
                 </p>
               </div>
-              {adminAuthed ? (
-                <AdminPanel onLogout={logout} />
+              {isAdmin || adminUnlocked ? (
+                <AdminPanel readOnly={!isAdmin} isAdmin={isAdmin} />
               ) : (
-                <AdminLogin onSuccess={() => setAdminAuthed(true)} />
+                <AdminLogin />
               )}
             </>
           )}

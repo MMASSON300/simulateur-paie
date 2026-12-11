@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
+from ..auth import CurrentUser, require_user
 from ..database import get_db
 from ..engine import compute
 from ..reference import build_reference_from_db
@@ -15,13 +16,25 @@ router = APIRouter(prefix="/api", tags=["simulation"])
 
 
 @router.post("/simuler", response_model=SimulationResponse)
-def simuler(payload: SimulationRequest, db: Session = Depends(get_db)):
+def simuler(
+    payload: SimulationRequest,
+    user: CurrentUser = Depends(require_user),
+    db: Session = Depends(get_db),
+):
+    if not ({"admin", "rh"} & set(user.roles)):
+        raise HTTPException(
+            status_code=403,
+            detail="Un administrateur doit vous attribuer un rôle avant utilisation.",
+        )
     ref = build_reference_from_db(db)
     return compute(ref, payload.model_dump())
 
 
 @router.get("/options", response_model=Options)
-def options(db: Session = Depends(get_db)):
+def options(
+    _: CurrentUser = Depends(require_user),
+    db: Session = Depends(get_db),
+):
     grades = db.query(models.Grade).all()
     ifse = db.query(models.Ifse).all()
     temps = db.query(models.TempsPartiel).order_by(models.TempsPartiel.quotite.desc()).all()

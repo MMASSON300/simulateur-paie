@@ -2,6 +2,7 @@
 .env
 **/.env
 *.env
+.env.local
 !.env.example
 !**/.env.example
 
@@ -48,6 +49,11 @@ deploy/backend/
 
 # ---- Déploiement Docker (contient le mot de passe SSH du serveur) ----
 pulldocker.ini
+
+# ---- Certificats et clés (fournis sur le serveur, jamais versionnés) ----
+secrets/
+*.pem
+*.key
 
 # ---- Note de passation : gardée LOCALEMENT (contient des infos internes :
 #      nom du serveur, port, mot de passe admin par défaut, nom de l'agent).

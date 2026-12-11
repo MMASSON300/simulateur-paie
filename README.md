@@ -33,8 +33,11 @@ et les cotisations salariales (CNRACL, RAFP, IRCANTEC, SS vieillesse, CSG/RDS), 
   (avant prélèvement à la source), montants mensuels et annuels (prime de fin d'année incluse).
 - **Titulaires et contractuels** : régimes CNRACL/RAFP ou régime général + IRCANTEC selon le
   statut.
-- **Administration protégée par mot de passe** : édition des grilles indiciaires, régimes IFSE,
-  supplément familial, constantes et paramètres de temps partiel, avec filtres et recherche.
+- **Authentification Active Directory** : connexion avec l'identifiant Ville via l'API centrale
+  APM, comptes créés automatiquement à la première connexion, rôles **Admin** et **RH**.
+- **Administration protégée** : rôle Admin (accès complet) ou RH (consultation après saisie du
+  code administrateur) ; édition des grilles indiciaires, régimes IFSE, supplément familial,
+  constantes et paramètres de temps partiel, avec filtres et recherche.
 - **Déploiement conteneurisé** : une seule image Docker contenant l'application complète.
 - **Package hors-ligne pour serveur** : une Release GitHub embarque tout le nécessaire
   (installateur Python, paquets, frontend compilé) pour installer sur un serveur sans Internet.
@@ -44,9 +47,10 @@ et les cotisations salariales (CNRACL, RAFP, IRCANTEC, SS vieillesse, CSG/RDS), 
 
 | Composant | Technologie | Rôle |
 |-----------|-------------|------|
-| Backend | Python 3.12+, FastAPI, SQLAlchemy (SQLite) | API REST, moteur de calcul, persistance |
+| Backend | Python 3.12+, FastAPI, SQLAlchemy (SQLite) | API REST, moteur de calcul, persistance, authentification AD |
 | Frontend | React, TypeScript, Vite | Interface de simulation et d'administration |
-| Données | SQLite + JSON de seed | Grilles, régimes IFSE, SFT, constantes |
+| Données | SQLite + JSON de seed | Grilles, régimes IFSE, SFT, constantes, comptes et rôles |
+| Accès | Nginx (proxy HTTPS) | Publication de l'application en HTTPS |
 
 Structure du dépôt :
 
@@ -143,6 +147,33 @@ docker compose up -d --build
 
 L'application est alors accessible sur **http://localhost/** (port 80).
 
+> Le service `proxy` (HTTPS) nécessite les certificats décrits ci-dessous. Pour un usage
+> local sans HTTPS, démarrer uniquement le backend : `docker compose up -d simulateur`.
+
+### HTTPS (serveur de production)
+
+Le `docker-compose.yml` inclut un proxy **Nginx** publié sur le port **8443** :
+`https://<serveur>:8443`. Le backend n'est plus joignable que sur `127.0.0.1`.
+
+Les certificats restent **hors du dépôt** et sont montés depuis le serveur :
+
+```bash
+# certificat public de l'APM (confiance TLS vers api.ivry.local)
+mkdir -p /opt/docker/martin/simulateur-paie-secrets
+cp api-ivry-local.pem /opt/docker/martin/simulateur-paie-secrets/ivry-wildcard.pem
+
+# certificat auto-signé du proxy
+mkdir -p /opt/docker/martin/simulateur-paie-secrets/tls
+cd /opt/docker/martin/simulateur-paie-secrets/tls
+openssl req -x509 -newkey rsa:2048 -nodes -days 825 \
+  -keyout server.key -out server.crt \
+  -subj "/CN=docker-apps.ivry.local" \
+  -addext "subjectAltName=DNS:docker-apps.ivry.local,DNS:simulateur-paie.ivry.local"
+chmod 600 server.key
+```
+
+Variables correspondantes dans `.env` : `CERT_DIR`, `TLS_DIR`, `COOKIE_SECURE=true`.
+
 ### 3. Arrêter / mettre à jour
 
 ```bash
@@ -196,12 +227,36 @@ Variables d'environnement (lues depuis `backend/.env` en local, ou transmises au
 
 | Variable | Défaut | Description |
 |----------|--------|-------------|
-| `ADMIN_PASSWORD` | `admin` | Mot de passe de l'interface d'administration |
-| `SESSION_TTL` | `86400` | Durée de validité d'une session admin (secondes) |
+| `ADMIN_PASSWORD` | `admin` | Code administrateur (déverrouille l'administration pour un compte RH) |
+| `SESSION_TTL` | `3600` | Durée de validité d'une session (secondes, fixe) |
+| `APM_API_URL` | `https://api.ivry.local` | API centrale APM (authentification AD) |
+| `APM_API_KEY` | *(vide)* | Clé `X-API-KEY` avec les permissions `ad_auth` et `ad_read` |
+| `JWT_SECRET` | *(aléatoire)* | Secret de signature des sessions ; **à définir en production** |
+| `ADMIN_USERS` | *(vide)* | Identifiants AD recevant le rôle Admin à leur première connexion |
+| `COOKIE_SECURE` | `false` | `true` lorsque l'application est servie en HTTPS |
+| `CERT_DIR` | `./secrets` | Dossier du certificat public de l'APM (monté dans le conteneur) |
+| `TLS_DIR` | `./secrets/tls` | Dossier du certificat et de la clé du proxy HTTPS |
 | `DATABASE_URL` | `sqlite:///paie.db` | URL de connexion à la base de données |
 | `STATIC_DIR` | `static/` | Répertoire du frontend compilé (déploiement) |
 
-> **Important** : changez `ADMIN_PASSWORD` avant toute mise en production.
+> **Important** : changez `ADMIN_PASSWORD`, définissez `JWT_SECRET`, `APM_API_KEY` et
+> `ADMIN_USERS` avant toute mise en production.
+
+## Authentification et rôles
+
+- Connexion par **identifiant Ville + mot de passe AD** (`POST /api/v1/ad/authenticate`
+  de l'API centrale APM). Le compte est créé automatiquement à la première connexion,
+  **sans rôle**.
+- Un compte sans rôle peut voir l'interface mais **ne peut pas saisir** de simulation
+  (message « Un administrateur doit vous attribuer un rôle avant utilisation »).
+- **Admin** : accès complet à l'administration, sans code.
+- **RH** : consultation de l'administration après saisie du code administrateur
+  (`ADMIN_PASSWORD`) ; les écritures sont refusées.
+- L'attribution des rôles se fait dans **Administration → Utilisateurs** (Admin uniquement).
+  Le dernier administrateur ne peut pas être retiré.
+- Les identifiants listés dans `ADMIN_USERS` reçoivent le rôle Admin à leur première
+  connexion (amorçage de la production).
+- Session : cookie **HttpOnly**, durée **fixe d'une heure**, rôles relus à chaque requête.
 
 ## Interface d'administration
 
@@ -226,11 +281,16 @@ Les modifications sont appliquées immédiatement à la simulation.
 | `POST` | `/api/simuler` | Calcule un bulletin de paie | public |
 | `GET`  | `/api/options` | Listes de référence pour les listes déroulantes | public |
 | `GET`  | `/api/health` | Vérification de l'état | public |
-| `POST` | `/api/auth/login` | Connexion administration (renvoie un jeton) | public |
-| `GET`  | `/api/auth/verify` | Vérifie la validité d'un jeton | jeton |
-| `GET/POST/PUT/DELETE` | `/api/reference/*` | CRUD des données de référence | jeton |
+| `POST` | `/api/auth/login` | Connexion AD (cookie de session) | public |
+| `POST` | `/api/auth/logout` | Ferme la session | session |
+| `GET`  | `/api/auth/me` | Compte connecté et rôles | session |
+| `POST` | `/api/auth/admin-unlock` | Code administrateur (compte RH) | session |
+| `GET/POST/PUT/DELETE` | `/api/reference/*` | Lecture : Admin ou RH déverrouillé ; écriture : Admin | session |
+| `GET` | `/api/users` | Liste des comptes | Admin |
+| `POST/DELETE` | `/api/users/{id}/roles` | Attribution / retrait d'un rôle | Admin |
 
-Les routes protégées attendent l'en-tête `Authorization: Bearer <jeton>`.
+La session repose sur un cookie **HttpOnly** (`sp_session`). Aucun jeton n'est stocké dans
+le navigateur.
 
 ## Tests
 
@@ -239,10 +299,14 @@ Les routes protégées attendent l'en-tête `Authorization: Bearer <jeton>`.
 ```powershell
 cd backend
 python -m tests.test_engine
+python -m tests.test_auth
+python -m tests.test_api_auth
 ```
 
-Le test vérifie le moteur contre les valeurs calculées et mises en cache par Excel
-(brut, net, cotisations, SFT, indemnité CSG, etc.).
+`test_engine` vérifie le moteur contre les valeurs calculées et mises en cache par Excel
+(brut, net, cotisations, SFT, indemnité CSG, etc.). `test_auth` couvre les jetons et les
+règles d'accès ; `test_api_auth` déroule le parcours complet (login AD simulé, rôles,
+lecture/écriture, dernier administrateur).
 
 ### Frontend
 

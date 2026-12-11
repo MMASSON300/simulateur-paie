@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react'
 import { api } from '../api'
 import type { Constant, Grade, Ifse, Sft, TempsPartiel, Transfert } from '../types'
+import UsersPanel from './UsersPanel'
 
-type Section = 'grades' | 'ifse' | 'sft' | 'constants' | 'temps' | 'transfert'
+type Section = 'grades' | 'ifse' | 'sft' | 'constants' | 'temps' | 'transfert' | 'users'
 
 interface Column<T> {
   key: keyof T & string
@@ -34,6 +35,7 @@ interface EditableTableProps<T extends { id: number }> {
   newRow: T
   searchable?: boolean
   filterable?: (keyof T & string)[]
+  readOnly?: boolean
 }
 
 function EditableTable<T extends { id: number }>({
@@ -45,6 +47,7 @@ function EditableTable<T extends { id: number }>({
   newRow,
   searchable,
   filterable,
+  readOnly = false,
 }: EditableTableProps<T>) {
   const [drafts, setDrafts] = useState<Record<number, T>>({})
   const [newDraft, setNewDraft] = useState<T | null>(null)
@@ -134,9 +137,11 @@ function EditableTable<T extends { id: number }>({
             </select>
           )
         })}
-        <button className="btn primary" onClick={() => setNewDraft(newRow)}>
-          + Ajouter
-        </button>
+        {!readOnly && (
+          <button className="btn primary" onClick={() => setNewDraft(newRow)}>
+            + Ajouter
+          </button>
+        )}
       </div>
 
       <div style={{ overflowX: 'auto' }}>
@@ -146,7 +151,7 @@ function EditableTable<T extends { id: number }>({
               {columns.map((c) => (
                 <th key={c.key}>{c.label}</th>
               ))}
-              <th style={{ width: 150 }}>Actions</th>
+              {!readOnly && <th style={{ width: 150 }}>Actions</th>}
             </tr>
           </thead>
           <tbody>
@@ -161,42 +166,51 @@ function EditableTable<T extends { id: number }>({
                   const val = isFrac ? fractionRaw[fkey] ?? decVal : decVal
                   return (
                     <td key={c.key} className={isNum ? 'num' : ''}>
-                      <input
-                        value={val}
-                        type={isNum ? 'number' : 'text'}
-                        step={isNum ? 'any' : undefined}
-                        placeholder={isFrac ? 'ex. 6/7' : undefined}
-                        onChange={(e) => {
-                          const raw = e.target.value
-                          if (isFrac) {
-                            setFractionRaw((prev) => ({ ...prev, [fkey]: raw }))
-                            const parsed = parseFraction(raw)
-                            setValue(row, c.key, parsed === null ? '' : parsed)
-                          } else if (isNum) {
-                            setValue(row, c.key, raw === '' ? '' : Number(raw))
-                          } else {
-                            setValue(row, c.key, raw)
-                          }
-                        }}
-                      />
+                      {readOnly ? (
+                        val === '' || val === null || val === undefined ? '—' : String(val)
+                      ) : (
+                        <input
+                          value={val}
+                          type={isNum ? 'number' : 'text'}
+                          step={isNum ? 'any' : undefined}
+                          placeholder={isFrac ? 'ex. 6/7' : undefined}
+                          onChange={(e) => {
+                            const raw = e.target.value
+                            if (isFrac) {
+                              setFractionRaw((prev) => ({ ...prev, [fkey]: raw }))
+                              const parsed = parseFraction(raw)
+                              setValue(row, c.key, parsed === null ? '' : parsed)
+                            } else if (isNum) {
+                              setValue(row, c.key, raw === '' ? '' : Number(raw))
+                            } else {
+                              setValue(row, c.key, raw)
+                            }
+                          }}
+                        />
+                      )}
                     </td>
                   )
                 })}
-                <td>
-                  <div className="group">
-                    <button className="btn" onClick={() => save(row)} disabled={busy}>
-                      Enregistrer
-                    </button>
-                    <button className="btn danger" onClick={() => onDelete(row.id)} disabled={busy}>
-                      Supprimer
-                    </button>
-                  </div>
-                </td>
+                {!readOnly && (
+                  <td>
+                    <div className="group">
+                      <button className="btn" onClick={() => save(row)} disabled={busy}>
+                        Enregistrer
+                      </button>
+                      <button className="btn danger" onClick={() => onDelete(row.id)} disabled={busy}>
+                        Supprimer
+                      </button>
+                    </div>
+                  </td>
+                )}
               </tr>
             ))}
             {visible.length === 0 && (
               <tr>
-                <td colSpan={columns.length + 1} style={{ color: 'var(--muted)', padding: 16 }}>
+                <td
+                  colSpan={columns.length + (readOnly ? 0 : 1)}
+                  style={{ color: 'var(--muted)', padding: 16 }}
+                >
                   Aucun résultat.
                 </td>
               </tr>
@@ -205,7 +219,7 @@ function EditableTable<T extends { id: number }>({
         </table>
       </div>
 
-      {newDraft && (
+      {!readOnly && newDraft && (
         <div className="card" style={{ marginTop: 16 }}>
           <div className="card-pad">
             <div className="card-head">
@@ -293,7 +307,13 @@ const transfertCols: Column<Transfert>[] = [
   { key: 'montant_annuel', label: 'Montant annuel', type: 'number' },
 ]
 
-export default function AdminPanel({ onLogout }: { onLogout: () => void }) {
+export default function AdminPanel({
+  readOnly = false,
+  isAdmin = false,
+}: {
+  readOnly?: boolean
+  isAdmin?: boolean
+}) {
   const [section, setSection] = useState<Section>('grades')
   const [grades, setGrades] = useState<Grade[]>([])
   const [ifse, setIfse] = useState<Ifse[]>([])
@@ -330,6 +350,7 @@ export default function AdminPanel({ onLogout }: { onLogout: () => void }) {
     { key: 'constants', label: 'Constantes' },
     { key: 'temps', label: 'Temps partiel' },
     { key: 'transfert', label: 'Transfert prime point' },
+    ...(isAdmin ? ([{ key: 'users', label: 'Utilisateurs' }] as const) : []),
   ]
 
   return (
@@ -346,12 +367,6 @@ export default function AdminPanel({ onLogout }: { onLogout: () => void }) {
             </button>
           ))}
         </div>
-        <button className="btn" onClick={onLogout}>
-          <span className="icon" style={{ fontSize: 16 }}>
-            logout
-          </span>
-          Déconnexion
-        </button>
       </div>
 
       <div className="card card-pad">
@@ -361,6 +376,7 @@ export default function AdminPanel({ onLogout }: { onLogout: () => void }) {
             rows={grades}
             searchable
             filterable={['filiere', 'cadre', 'categorie']}
+            readOnly={readOnly}
             newRow={{ id: 0, filiere: '', cadre: '', grade: '', echelon: 1, im: 0, categorie: '' }}
             onCreate={async (r) => {
               await api.createGrade(r)
@@ -383,6 +399,7 @@ export default function AdminPanel({ onLogout }: { onLogout: () => void }) {
             rows={ifse}
             searchable
             filterable={['regime', 'grade']}
+            readOnly={readOnly}
             newRow={{ id: 0, code_regime: '', regime: '', grade_code: '', grade: '', montant: 0 }}
             onCreate={async (r) => {
               await api.createIfse(r)
@@ -403,6 +420,7 @@ export default function AdminPanel({ onLogout }: { onLogout: () => void }) {
           <EditableTable
             columns={sftCols}
             rows={sft}
+            readOnly={readOnly}
             newRow={{ id: 0, enfants: 0, element_fixe: 0, element_proportionnel: null }}
             onCreate={async () => load()}
             onUpdate={async (r) => {
@@ -419,12 +437,12 @@ export default function AdminPanel({ onLogout }: { onLogout: () => void }) {
               <tr>
                 <th>Constante</th>
                 <th style={{ width: 200 }}>Valeur</th>
-                <th style={{ width: 120 }}>Actions</th>
+                {!readOnly && <th style={{ width: 120 }}>Actions</th>}
               </tr>
             </thead>
             <tbody>
               {constants.map((c) => (
-                <ConstantRow key={c.cle} constant={c} onSaved={load} />
+                <ConstantRow key={c.cle} constant={c} onSaved={load} readOnly={readOnly} />
               ))}
             </tbody>
           </table>
@@ -434,6 +452,7 @@ export default function AdminPanel({ onLogout }: { onLogout: () => void }) {
           <EditableTable
             columns={tempsCols}
             rows={temps}
+            readOnly={readOnly}
             newRow={{ id: 0, quotite: 0.5, facteur: 0.5 }}
             onCreate={async (r) => {
               await api.createTempsPartiel(r)
@@ -454,6 +473,7 @@ export default function AdminPanel({ onLogout }: { onLogout: () => void }) {
           <EditableTable
             columns={transfertCols}
             rows={transfert}
+            readOnly={readOnly}
             newRow={{ id: 0, categorie: '', montant_annuel: 0 }}
             onCreate={async (r) => {
               await api.createTransfert(r)
@@ -469,12 +489,22 @@ export default function AdminPanel({ onLogout }: { onLogout: () => void }) {
             }}
           />
         )}
+
+        {section === 'users' && isAdmin && <UsersPanel />}
       </div>
     </div>
   )
 }
 
-function ConstantRow({ constant, onSaved }: { constant: Constant; onSaved: () => Promise<void> }) {
+function ConstantRow({
+  constant,
+  onSaved,
+  readOnly = false,
+}: {
+  constant: Constant
+  onSaved: () => Promise<void>
+  readOnly?: boolean
+}) {
   const [val, setVal] = useState(constant.valeur)
   const [busy, setBusy] = useState(false)
 
@@ -514,18 +544,24 @@ function ConstantRow({ constant, onSaved }: { constant: Constant; onSaved: () =>
     <tr>
       <td>{labels[constant.cle] ?? constant.cle}</td>
       <td className="num">
-        <input
-          type="number"
-          step="any"
-          value={val}
-          onChange={(e) => setVal(Number(e.target.value))}
-        />
+        {readOnly ? (
+          String(constant.valeur)
+        ) : (
+          <input
+            type="number"
+            step="any"
+            value={val}
+            onChange={(e) => setVal(Number(e.target.value))}
+          />
+        )}
       </td>
-      <td>
-        <button className="btn" onClick={save} disabled={busy}>
-          Enregistrer
-        </button>
-      </td>
+      {!readOnly && (
+        <td>
+          <button className="btn" onClick={save} disabled={busy}>
+            Enregistrer
+          </button>
+        </td>
+      )}
     </tr>
   )
 }

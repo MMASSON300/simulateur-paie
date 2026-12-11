@@ -9,5 +9,9 @@ backend/paie.db
 backend/.env
 backend/.env.example
 .env
+.env.local
 .env.example
 *.log
+secrets/
+*.pem
+*.key

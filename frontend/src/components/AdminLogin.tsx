@@ -1,12 +1,8 @@
 import { useState } from 'react'
-import { api } from '../api'
-import { setToken } from '../auth'
+import { useAuth } from '../AuthContext'
 
-interface Props {
-  onSuccess: () => void
-}
-
-export default function AdminLogin({ onSuccess }: Props) {
+export default function AdminLogin() {
+  const { unlockAdmin } = useAuth()
   const [password, setPassword] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
@@ -16,29 +12,31 @@ export default function AdminLogin({ onSuccess }: Props) {
     setBusy(true)
     setError(null)
     try {
-      const { token } = await api.login(password)
-      setToken(token)
-      onSuccess()
-    } catch {
-      setError('Mot de passe incorrect.')
+      await unlockAdmin(password)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Code incorrect.')
     } finally {
       setBusy(false)
     }
   }
 
   return (
-    <div className="card card-pad" style={{ maxWidth: 420 }}>
+    <div className="card card-pad" style={{ maxWidth: 460 }}>
       <div className="card-head">
         <h2>
           <span className="icon" style={{ color: 'var(--gov-blue)' }}>
             lock
           </span>
-          Accès administration
+          Accès administration — consultation
         </h2>
       </div>
+      <p style={{ color: 'var(--muted)', marginTop: 0 }}>
+        Votre compte RH permet la consultation de l'administration. Saisissez le code
+        administrateur pour y accéder.
+      </p>
       <form onSubmit={submit} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
         <div className="field">
-          <label htmlFor="admin-password">Mot de passe</label>
+          <label htmlFor="admin-password">Code administrateur</label>
           <input
             id="admin-password"
             type="password"
@@ -53,7 +51,7 @@ export default function AdminLogin({ onSuccess }: Props) {
           <span className="icon" style={{ fontSize: 16 }}>
             login
           </span>
-          Se connecter
+          Accéder à la consultation
         </button>
       </form>
     </div>

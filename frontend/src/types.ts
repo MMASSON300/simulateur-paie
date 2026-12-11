@@ -1,3 +1,22 @@
+export type Role = 'admin' | 'rh'
+
+export interface User {
+  id: number
+  ad_username: string
+  display_name: string
+  email: string | null
+  direction: string | null
+  service: string | null
+  job_title: string | null
+  roles: Role[]
+  last_login_at: string | null
+}
+
+export interface MeResponse {
+  user: User
+  admin_unlocked: boolean
+}
+
 export interface Options {
   filieres: string[]
   cadres_par_filiere: Record<string, string[]>

@@ -2,17 +2,44 @@
 
 from __future__ import annotations
 
-from typing import Optional
+from datetime import datetime
+from typing import Literal, Optional
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 
 class LoginRequest(BaseModel):
+    username: str
     password: str
 
 
-class LoginResponse(BaseModel):
-    token: str
+class AdminUnlockRequest(BaseModel):
+    password: str
+
+
+class UserOut(BaseModel):
+    id: int
+    ad_username: str
+    display_name: str
+    email: Optional[str] = None
+    direction: Optional[str] = None
+    service: Optional[str] = None
+    job_title: Optional[str] = None
+    roles: list[str] = Field(default_factory=list)
+    last_login_at: Optional[datetime] = None
+
+
+class MeResponse(BaseModel):
+    user: UserOut
+    admin_unlocked: bool = False
+
+
+class LoginResponse(MeResponse):
+    pass
+
+
+class RoleIn(BaseModel):
+    role: Literal["admin", "rh"]
 
 
 class SimulationRequest(BaseModel):
