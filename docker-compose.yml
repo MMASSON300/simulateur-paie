@@ -31,8 +31,10 @@ services:
   proxy:
     image: nginx:1.27-alpine
     container_name: simulateur-paie-proxy
+    # Port HTTPS publié (8443 par défaut). À adapter si le port est déjà pris
+    # sur le serveur, via HTTPS_PORT dans le .env.
     ports:
-      - "8443:443"
+      - "${HTTPS_PORT:-8443}:443"
     volumes:
       # Certificat et clé privée du proxy (générés sur le serveur, hors dépôt).
       - ${TLS_DIR:-./secrets/tls}:/etc/nginx/tls:ro
